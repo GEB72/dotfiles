@@ -10,6 +10,10 @@ fi
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
 
+# Set default text editor
+export EDITOR="nvim"
+export VISUAL="nvim"
+
 # Fastfetch on fclear
 alias fclear="clear; fastfetch"
 
@@ -18,3 +22,8 @@ alias ventoy="~/ventoy/VentoyGUI.x86_64"
 
 # Vial alias
 alias vial="~/Workspace/keyboard/Vial.AppImage"
+
+# Attach to tmux in kitty
+if [[ -z "$TMUX" && "$TERM" == "xterm-kitty" ]]; then
+  tmux attach || tmux new-session
+fi

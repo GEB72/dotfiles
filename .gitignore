@@ -1,2 +1,4 @@
 .zshrc
 .zprofile
+*.vim
+tmux/.config/tmux/plugins/

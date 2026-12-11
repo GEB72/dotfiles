@@ -1,154 +1,223 @@
 -- Leader Bind
-vim.g.mapleader = "<Space>"
+vim.g.mapleader = ' '
+vim.keymap.set({ 'n', 'v' }, '<Space>', '<Nop>')
 
-
--- Execute Setup First
-require("config.lazy")
-require("render-markdown").enable()
-
-
--- Keybinds
-vim.keymap.set({'n', 'v'}, '<CR>', 'o<Esc>k')
-vim.keymap.set({'n', 'v'}, '<S-CR>', 'O<Esc>j')
-
-vim.keymap.set({'n', 'v'}, '<leader>p', '"+p')
-vim.keymap.set({'n', 'v'}, '<leader>y', '"+y')
-vim.keymap.set({'n', 'v'}, '<leader>d', '"+d')
-
-vim.keymap.set({'n'}, '<leader>q', ':q<CR>')
-vim.keymap.set({'n'}, '<leader>Q', ':q!<CR>')
-vim.keymap.set({'n'}, '<leader><Esc>', ':qa')
-
-vim.keymap.set({'n'}, '<leader>w', ':w<CR>')
-vim.keymap.set({'n'}, '<leader>W', ':wa<CR>')
-
-vim.keymap.set({'n', 'v'}, '<leader>sd', '<cmd>lua vim.lsp.buf.hover()<CR>')
-
-vim.keymap.set({'i'}, 'jk','<Esc>')
-
-vim.keymap.set({'v'}, '<leader>r', ':s/\\%V')
-
-
--- User commands
-vim.api.nvim_create_user_command('Lm', 'Leet menu', {})
-vim.api.nvim_create_user_command('Lc', 'Leet console', {})
-vim.api.nvim_create_user_command('Ll', 'Leet lang', {})
-vim.api.nvim_create_user_command('Li', 'Leet info', {})
-vim.api.nvim_create_user_command('Ld', 'Leet desc', {})
-vim.api.nvim_create_user_command('Lt', 'Leet test', {})
-vim.api.nvim_create_user_command('Lr', 'Leet run', {})
-vim.api.nvim_create_user_command('Ls', 'Leet submit', {})
-vim.api.nvim_create_user_command('Lo', 'Leet open', {})
-vim.api.nvim_create_user_command('Le', 'Leet exit', {})
-
-
--- General Formatting
+-- General Options
 vim.opt.tabstop = 2
-vim.opt.softtabstop = -1
+vim.opt.softtabstop = 2
 vim.opt.shiftwidth = 2
-vim.o.expandtab = true;
+vim.opt.expandtab = true
 
 vim.opt.splitbelow = true
 vim.opt.splitright = true
 
-vim.wo.relativenumber = true
-
+vim.opt.number = true
+vim.opt.relativenumber = true
+vim.opt.scrolloff = 10
+vim.opt.wrap = false
+vim.opt.sidescrolloff = 10
 vim.opt.laststatus = 3
+vim.opt.signcolumn = 'yes'
+vim.opt.updatetime = 500
 
-vim.opt.cmdheight = 0
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
+vim.opt.timeoutlen = 750
 
+-- Search
+vim.opt.path = { '.', '**' }
+vim.opt.wildignore:append({ '*/target/*', '*/build/*', '*/node_modules/*', '*/.git/*', '*.class' })
+vim.opt.wildoptions:append('fuzzy')
+if vim.fn.executable('rg') == 1 then
+  local rg_excludes = { '.git', '.venv', '.idea', 'Session.vim' }
+  local rg_scope = '--hidden ' .. table.concat(vim.tbl_map(function(glob) return "--glob '!" .. glob .. "'" end, rg_excludes), ' ')
+  vim.opt.grepprg = 'rg --vimgrep --smart-case ' .. rg_scope
 
--- Highlighted Yank
-vim.api.nvim_create_autocmd('TextYankPost', {
-  callback = function()
-    vim.highlight.on_yank({ timeout = 200 })
-  end,
+  function _G.RgFind(arg, _)
+    local files = vim.fn.systemlist('rg --files --color=never ' .. rg_scope)
+    if arg == '' then return files end
+    local key = arg:find('/', 1, true) and function(f) return f end or vim.fs.basename
+    return vim.fn.matchfuzzy(files, arg, { text_cb = key })
+  end
+  vim.o.findfunc = 'v:lua.RgFind'
+end
+
+vim.opt.completeopt = { 'menuone', 'noselect', 'popup', 'fuzzy' }
+vim.opt.autocomplete = true
+vim.opt.pumheight = 10
+
+vim.cmd.colorscheme('github_dark')
+
+-- Keybinds
+vim.keymap.set({ 'n', 'v' }, '<leader>p', '"+p')
+vim.keymap.set({ 'n', 'v' }, '<leader>y', '"+y')
+vim.keymap.set({ 'n', 'v' }, '<leader>d', '"+d')
+
+vim.keymap.set('n', '<leader>q', ':q<CR>')
+vim.keymap.set('n', '<leader>Q', ':q!<CR>')
+vim.keymap.set('n', '<leader><Esc>', ':qa')
+
+vim.keymap.set('n', '<leader>w', ':w<CR>')
+vim.keymap.set('n', '<leader>W', ':wa<CR>')
+
+vim.keymap.set('i', 'jk', '<Esc>')
+
+-- Plugin
+
+vim.pack.add({
+  'https://github.com/christoomey/vim-tmux-navigator',
+  'https://github.com/MeanderingProgrammer/render-markdown.nvim',
+})
+vim.cmd.packadd('cfilter')
+
+-- Diagnostics
+vim.diagnostic.config({
+  virtual_text = true,
+  severity_sort = true,
+  jump = {
+    on_jump = function(_, bufnr) vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false }) end,
+  },
 })
 
--- Show CMD Line in Recording Mode
-vim.api.nvim_create_autocmd("RecordingEnter", {
-  callback = function()
-    vim.opt.cmdheight = 1
-  end,
-})
-vim.api.nvim_create_autocmd("RecordingLeave", {
-  callback = function()
-    vim.opt.cmdheight = 0
-  end,
-})
-
-
--- Session Options
-vim.o.sessionoptions="blank,buffers,curdir,folds,help,tabpages,winsize,winpos,terminal,localoptions"
-
-
--- LSP Setup 
-local capabilities = vim.lsp.protocol.make_client_capabilities()
-
-vim.lsp.config['luals'] = {
-  cmd = { 'lua-language-server' },
-  filetypes = { 'lua' },
-  root_markers = { '.luarc.json', '.luarc.jsonc' },
-  settings = {
-    Lua = {
-      runtime = {
-        version = 'LuaJIT',
-      }
-    }
-  }
-}
-
-vim.lsp.config['gopls'] = {
-  cmd = { 'gopls' },
-  filetypes = { 'go' },
-  capabilities = capabilities,
-  settings = {
-    gopls = {
-      analyses = {
-        unusedparams = true,
-      },
-      staticcheck = true,
-      gofumpt = true,
-    },
+-- Build
+local build_tools = {
+  maven = {
+    files = { 'pom.xml' },
+    args = 'NVIM_MAVEN_ARGS',
+    compiler = function() vim.cmd('compiler! maven') end,
+    test = function(module, class)
+      return (module and '-pl ' .. module .. ' ' or '') .. 'test' .. (class and ' -Dtest=' .. class or '')
+    end,
+    build = 'install -DskipTests',
+  },
+  gradle = {
+    files = { 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts' },
+    root_files = { 'settings.gradle', 'settings.gradle.kts' },
+    args = 'NVIM_GRADLE_ARGS',
+    compiler = function(root)
+      local wrapper = root .. '/gradlew'
+      vim.o.makeprg = (vim.uv.fs_stat(wrapper) and vim.fn.shellescape(wrapper) or 'gradle') .. ' --console=plain'
+      vim.o.errorformat = '%E%f:%l: error: %m,%W%f:%l: warning: %m,%-Z%p^,%Ee: file://%f:%l:%c %m,%Ww: file://%f:%l:%c %m'
+    end,
+    test = function(module, class)
+      return (module and ':' .. (module:gsub('/', ':')) .. ':' or '') .. 'test' .. (class and ' --tests ' .. class or '')
+    end,
+    build = 'build -x test',
   },
 }
 
-vim.lsp.config['nil'] = {
-  cmd = { 'nil' },
-  filetypes = { 'nix' },
-  capabilities = capabilities,
-	formatting = {
-		command = { "nixfmt" }
-	}
-},
+local function has_any(dir, files)
+  return vim.iter(files):any(function(file) return vim.uv.fs_stat(dir .. '/' .. file) ~= nil end)
+end
 
-vim.lsp.enable('luals')
-vim.lsp.enable('gopls')
-vim.lsp.enable('nil')
-vim.diagnostic.config({ update_in_insert = true })
+local function up(start)
+  local dirs, dir = {}, start
+  repeat
+    table.insert(dirs, dir)
+    local parent = vim.fs.dirname(dir)
+    dir = parent ~= dir and parent or nil
+  until not dir
+  return dirs
+end
 
-
--- Auto Formatting
-vim.api.nvim_create_autocmd("BufWritePre", {
-  pattern = "*.go",
-  callback = function()
-    local params = vim.lsp.util.make_range_params()
-    params.context = {only = {"source.organizeImports"}}
-    -- buf_request_sync defaults to a 1000ms timeout. Depending on your
-    -- machine and codebase, you may want longer. Add an additional
-    -- argument after params if you find that you have to write the file
-    -- twice for changes to be saved.
-    -- E.g., vim.lsp.buf_request_sync(0, "textDocument/codeAction", params, 3000)
-    local result = vim.lsp.buf_request_sync(0, "textDocument/codeAction", params)
-    for cid, res in pairs(result or {}) do
-      for _, r in pairs(res.result or {}) do
-        if r.edit then
-          local enc = (vim.lsp.get_client_by_id(cid) or {}).offset_encoding or "utf-16"
-          vim.lsp.util.apply_workspace_edit(r.edit, enc)
+local function build_project(start)
+  local dirs = up(start)
+  local forced = vim.env.NVIM_BUILD_TOOL
+  for i, dir in ipairs(dirs) do
+    for name, tool in pairs(build_tools) do
+      if (not forced or forced == name) and has_any(dir, tool.files) then
+        local root = dir
+        if tool.root_files then
+          root = vim.iter(dirs):skip(i - 1):find(function(d) return has_any(d, tool.root_files) end) or dir
+        else
+          for j = i + 1, #dirs do
+            if not has_any(dirs[j], tool.files) then break end
+            root = dirs[j]
+          end
         end
+        return tool, root, dir
       end
     end
-    vim.lsp.buf.format({async = false})
-	vim.cmd('silent !go mod tidy')
   end
+end
+
+local function set_compiler()
+  local tool, root = build_project(vim.fn.getcwd())
+  if tool then return tool.compiler(root) end
+  vim.o.makeprg = vim.api.nvim_get_option_info2('makeprg', {}).default
+  vim.o.errorformat = vim.api.nvim_get_option_info2('errorformat', {}).default
+end
+
+vim.api.nvim_create_autocmd({ 'VimEnter', 'DirChanged', 'TabEnter', 'SessionLoadPost' }, { callback = set_compiler })
+
+local function build_cmd(command)
+  return function()
+    local file = vim.api.nvim_buf_get_name(0)
+    local tool, root, module = build_project(file ~= '' and vim.fs.dirname(file) or vim.fn.getcwd())
+    if not tool then
+      vim.schedule(function() vim.notify('No Maven or Gradle project above this file', vim.log.levels.WARN) end)
+      return ''
+    end
+    local extra = vim.env[tool.args] and ' ' .. vim.env[tool.args] or ''
+    local make = 'make! ' .. command(tool, module ~= root and vim.fs.relpath(root, module) or nil) .. extra
+    local cwd = vim.fn.getcwd()
+    if cwd == root then return ':' .. make end
+    return ':tcd ' .. vim.fn.fnamemodify(root, ':~') .. ' | ' .. make .. ' | tcd ' .. vim.fn.fnamemodify(cwd, ':~')
+  end
+end
+
+local function test_class()
+  local name = vim.fn.expand('%:t:r')
+  return name:match('Test$') and name or name .. 'Test'
+end
+
+vim.keymap.set('n', '<leader><leader>t', function()
+  if not vim.tbl_contains({ 'java', 'kotlin' }, vim.bo.filetype) then
+    vim.schedule(function() vim.notify('Not a Java or Kotlin file', vim.log.levels.WARN) end)
+    return ''
+  end
+  return build_cmd(function(tool, module) return tool.test(module, test_class()) end)()
+end, { expr = true })
+vim.keymap.set('n', '<leader><leader>T', build_cmd(function(tool) return tool.test() end), { expr = true })
+vim.keymap.set('n', '<leader><leader>b', build_cmd(function(tool) return tool.build end), { expr = true })
+
+-- LSP
+vim.api.nvim_create_autocmd('LspAttach', {
+  callback = function(args)
+    local client = assert(vim.lsp.get_client_by_id(args.data.client_id))
+    vim.keymap.set('n', 'gd', '<C-]>', { buffer = args.buf })
+    vim.keymap.set('n', 'gs', function() vim.lsp.buf.typehierarchy('supertypes') end, { buffer = args.buf })
+    if client:supports_method('textDocument/completion') then
+      vim.lsp.completion.enable(true, client.id, args.buf, { autotrigger = true })
+      vim.bo[args.buf].complete = 'o'
+    end
+  end,
+})
+vim.lsp.enable({ 'jdtls', 'gopls', 'pyright', 'nixd' })
+
+-- Highlighted Yank
+vim.api.nvim_create_autocmd('TextYankPost', {
+  callback = function() vim.hl.on_yank({ timeout = 200 }) end,
+})
+
+-- Quickfix
+vim.api.nvim_create_autocmd('BufWinEnter', {
+  callback = function()
+    if vim.bo.buftype == 'quickfix' and vim.api.nvim_win_get_height(0) == 10 then
+      vim.api.nvim_win_set_height(0, 40)
+    end
+  end,
+})
+
+-- Sessions
+vim.api.nvim_create_autocmd('SessionLoadPost', {
+  callback = function()
+    local dir = vim.fn.fnamemodify(vim.v.this_session, ':h')
+    if not vim.tbl_contains(vim.opt.cdpath:get(), dir) then vim.opt.cdpath:append(dir) end
+  end,
+})
+vim.api.nvim_create_autocmd('VimLeavePre', {
+  callback = function()
+    if vim.v.this_session ~= '' then vim.cmd.mksession({ vim.v.this_session, bang = true }) end
+  end,
 })
